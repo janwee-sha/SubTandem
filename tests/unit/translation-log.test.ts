@@ -6,6 +6,7 @@ describe("session translation log", () => {
   it("formats source context and translation as an indented comparison", () => {
     expect(
       formatTranslationComparison({
+        videoTitle: "Episode 3\r\nSecond part",
         source: "target line one\r\ntarget line two",
         contextBefore: "previous subtitle",
         contextAfter: "next subtitle",
@@ -14,6 +15,7 @@ describe("session translation log", () => {
     ).toBe(
       [
         "\n--------------------------------------------",
+        "Video title:\n  Episode 3\n  Second part",
         "Context before:\n  previous subtitle",
         "Source cue:\n  target line one\n  target line two",
         "Context after:\n  next subtitle",
@@ -79,6 +81,7 @@ describe("session translation log", () => {
     const targetMessage = messages.find((message) =>
       message.includes("Source cue:\n  target subtitle"),
     );
+    expect(targetMessage).toContain("Video title:\n  (none)");
     expect(targetMessage).toContain("Context before:\n  previous subtitle");
     expect(targetMessage).toContain("Context after:\n  next subtitle");
     expect(targetMessage).toContain("Translation:\n   translated target ");

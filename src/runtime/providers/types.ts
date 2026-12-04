@@ -73,6 +73,7 @@ export interface TranslationBatchRequest {
   profileRevision: number;
   endpointFingerprint: EndpointFingerprint;
   targetLanguage: string;
+  videoTitle?: string;
   items: FrozenTranslationTarget[];
 }
 

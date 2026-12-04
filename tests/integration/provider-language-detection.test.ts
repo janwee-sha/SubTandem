@@ -84,10 +84,13 @@ describe("provider language detection", () => {
     vi.useFakeTimers();
     const testCase = fixture.cases.find((entry) => entry.id === "mixed-language-batch")!;
     const attempts: string[][] = [];
+    const titles: Array<string | undefined> = [];
+    const comparisons: string[] = [];
     let attempt = 0;
     const provider: TranslationProvider = {
       attempt: async (request, onProgress) => {
         attempts.push(request.items.map((item) => item.id));
+        titles.push(request.videoTitle);
         attempt += 1;
         if (attempt === 1) {
           onProgress?.({ translations: [{ id: request.items[0]!.id, text: "same" }] });
@@ -100,18 +103,22 @@ describe("provider language detection", () => {
     };
     const controller = new PlaybackController({
       playerId: "retry",
+      translationLog: (message) => comparisons.push(message),
       provider,
       overlay: new RecordingOverlay(),
       targetLanguage: testCase.targetLanguage,
       random: () => 0,
     });
-    controller.setSource(sourceFor(testCase));
+    controller.setSource({ ...sourceFor(testCase), videoTitle: "Episode One" });
 
     controller.tick(0);
     await vi.runAllTimersAsync();
     await controller.whenIdle();
 
     expect(attempts).toHaveLength(2);
+    expect(titles).toEqual(["Episode One", "Episode One"]);
+    expect(comparisons).toHaveLength(attempts[0]!.length);
+    for (const message of comparisons) expect(message).toContain("Video title:\n  Episode One\n");
     expect(attempts[1]).toEqual(attempts[0]!.slice(1));
     expect(controller.status).toBe("running");
     vi.useRealTimers();
@@ -167,14 +174,16 @@ describe("provider language detection", () => {
     const testCase = fixture.cases.find((entry) => entry.id === "medium-natural-dialogue")!;
     const providers = [new RecordingProvider(), new RecordingProvider()];
     const overlays = [new RecordingOverlay(), new RecordingOverlay()];
+    const logs = [vi.fn(), vi.fn()];
     const controllers = providers.map((provider, index) => {
       const controller = new PlaybackController({
         playerId: `window-${index}`,
+        translationLog: logs[index]!,
         provider,
         overlay: overlays[index]!,
         targetLanguage: testCase.targetLanguage,
       });
-      controller.setSource(sourceFor(testCase));
+      controller.setSource({ ...sourceFor(testCase), videoTitle: `Film ${index}` });
       return controller;
     });
 
@@ -190,6 +199,29 @@ describe("provider language detection", () => {
         .every((request) => request.items.length <= 25),
     ).toBe(true);
     expect(overlays[0]!.frames.flat()).not.toEqual(overlays[1]!.frames.flat());
+    expect(providers.map((provider) => provider.requests[0]!.videoTitle)).toEqual([
+      "Film 0",
+      "Film 1",
+    ]);
+
+    expect(logs[0]).toHaveBeenLastCalledWith(expect.stringContaining("Video title:\n  Film 0\n"));
+    expect(logs[1]).toHaveBeenLastCalledWith(expect.stringContaining("Video title:\n  Film 1\n"));
+
+    const first = controllers[0]!;
+    first.endFile();
+    first.setSource({ ...sourceFor(testCase), videoTitle: "Next film" });
+    first.tick(0);
+    await first.whenIdle();
+    expect(providers[0]!.requests.at(-1)!.videoTitle).toBe("Next film");
+    expect(logs[0]).toHaveBeenLastCalledWith(
+      expect.stringContaining("Video title:\n  Next film\n"),
+    );
+    first.endFile();
+    first.setSource(sourceFor(testCase));
+    first.tick(0);
+    await first.whenIdle();
+    expect(providers[0]!.requests.at(-1)!).not.toHaveProperty("videoTitle");
+    expect(logs[0]).toHaveBeenLastCalledWith(expect.stringContaining("Video title:\n  (none)\n"));
   });
 
   it("keeps a normalized Ollama response unchanged through progress, Controller and cache", async () => {

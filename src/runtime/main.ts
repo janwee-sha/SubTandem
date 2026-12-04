@@ -505,6 +505,7 @@ function wirePlayer(hostRuntime: MainRuntime, playerId: string): PlaybackControl
     selectedSourceContentHash = prepared.contentHash;
     controller.setSource({
       cues: prepared.cues,
+      videoTitle: currentSnapshot?.videoTitle,
       contentHash: prepared.contentHash,
       format: "srt",
     });
@@ -606,6 +607,7 @@ function wirePlayer(hostRuntime: MainRuntime, playerId: string): PlaybackControl
     if (!unchanged)
       controller.setSource({
         cues: loaded.source.cues,
+        videoTitle: snapshot?.videoTitle,
         contentHash: loaded.source.contentHash,
         format: loaded.source.format,
       });

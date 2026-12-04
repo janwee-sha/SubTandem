@@ -13,7 +13,11 @@ import { providerHttpError, providerHttpErrorFromBody, protocolError } from "./e
 import { normalizeProviderEndpoint } from "./profiles.js";
 import { validateIdOutput, validateStrictIdOutput } from "./validation.js";
 import { encodeWireItems } from "./wire-items.js";
-import { buildOllamaTranslationTask } from "./translation-task.js";
+import {
+  buildOllamaTranslationTask,
+  type TranslationTaskInput,
+  type TranslationTask,
+} from "./translation-task.js";
 
 const MAX_ITEMS_PER_CHAT_REQUEST = 1;
 type OllamaOutputCapability = "json-schema" | "prompt-json";
@@ -88,8 +92,7 @@ export class OllamaProvider implements ConfiguredProvider {
     await this.validatedChat(
       owner,
       `${owner.requestId}-schema`,
-      [{ id: "probe", text: "hello" }],
-      "es",
+      { targetLanguage: "es", targets: [{ id: "probe", text: "hello" }] },
       15_000,
       true,
     );
@@ -122,8 +125,11 @@ export class OllamaProvider implements ConfiguredProvider {
           parsed = await this.validatedChat(
             owner,
             `${request.requestId}-part-${part}`,
-            items,
-            request.targetLanguage,
+            {
+              targetLanguage: request.targetLanguage,
+              videoTitle: request.videoTitle,
+              targets: items,
+            },
             60_000,
           );
         } catch (error) {
@@ -177,12 +183,10 @@ export class OllamaProvider implements ConfiguredProvider {
   private async chat(
     owner: RequestOwner<undefined>,
     jobId: string,
-    items: WireTranslationTarget[],
-    targetLanguage: string,
+    task: TranslationTask,
     timeoutMs: number,
     capability = this.outputCapability,
   ): Promise<ProviderTransportResponse> {
-    const task = buildOllamaTranslationTask({ targetLanguage, targets: items });
     return this.requests.transport(owner, this.transport).request({
       ...providerRequestAuthority(this.config, "ollama", owner),
       jobId,
@@ -208,39 +212,25 @@ export class OllamaProvider implements ConfiguredProvider {
   private async validatedChat(
     owner: RequestOwner<undefined>,
     jobId: string,
-    items: WireTranslationTarget[],
-    targetLanguage: string,
+    input: TranslationTaskInput,
     timeoutMs: number,
     strictProbe = false,
   ): Promise<TranslationBatchResult> {
+    const task = buildOllamaTranslationTask(input);
     const initialCapability = this.outputCapability;
-    let response = await this.chat(
-      owner,
-      jobId,
-      items,
-      targetLanguage,
-      timeoutMs,
-      initialCapability,
-    );
+    let response = await this.chat(owner, jobId, task, timeoutMs, initialCapability);
     this.requests.assertActive(owner);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       if (initialCapability !== "json-schema" || !this.isStructuredOutputIncompatibility(response))
         throw providerHttpErrorFromBody(response.statusCode, response.headers, response.bodyText);
       this.outputCapability = "prompt-json";
-      response = await this.chat(
-        owner,
-        this.fallbackJobId(jobId),
-        items,
-        targetLanguage,
-        timeoutMs,
-        "prompt-json",
-      );
+      response = await this.chat(owner, this.fallbackJobId(jobId), task, timeoutMs, "prompt-json");
       this.requests.assertActive(owner);
       if (response.statusCode < 200 || response.statusCode >= 300)
         throw providerHttpErrorFromBody(response.statusCode, response.headers, response.bodyText);
-      return this.parse(items, response, strictProbe);
+      return this.parse(input.targets, response, strictProbe);
     }
-    return this.parse(items, response, strictProbe);
+    return this.parse(input.targets, response, strictProbe);
   }
 
   private fallbackJobId(jobId: string): string {
@@ -275,7 +265,7 @@ export class OllamaProvider implements ConfiguredProvider {
   }
 
   private parse(
-    items: WireTranslationTarget[],
+    items: readonly WireTranslationTarget[],
     response: ProviderTransportResponse,
     strictProbe = false,
   ): TranslationBatchResult {
@@ -329,7 +319,7 @@ export class OllamaProvider implements ConfiguredProvider {
     const lines = text.split(/\r?\n/);
     if (lines.some((line) => line === target.text)) return true;
     return (
-      /["'](?:target_language|targets|translations|context_previous|context_next|id|text)["']\s*:/i.test(
+      /["'](?:target_language|video_title|targets|translations|context_previous|context_next|id|text)["']\s*:/i.test(
         text,
       ) ||
       /<\/?thin(?:k(?:ing)?)?\b|```/i.test(text) ||

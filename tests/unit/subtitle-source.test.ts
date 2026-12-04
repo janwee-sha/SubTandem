@@ -15,6 +15,37 @@ import {
 describe("selected subtitle source", () => {
   const content = "1\n00:00:01,000 --> 00:00:02,000\nHello\n";
 
+  it.each([
+    ["  Episode: A/B  ", "file:///private/video.mkv", false, "Episode: A/B"],
+    [
+      "",
+      "file://localhost/private/Episode%20One.S01.mkv?token=secret#fragment",
+      false,
+      "Episode One.S01",
+    ],
+    ["/private/video.mkv", "/private/video.mkv", false, "video"],
+    ["file:///private/video.mkv", "/private/Movie", false, "Movie"],
+    [" ", "/private/Cut#1.mkv", false, "Cut#1"],
+    ["Online episode", "https://media.test/?key=secret", true, "Online episode"],
+    ["File: A Cold Case", "/private/video.mkv", false, "File: A Cold Case"],
+    ["data:video/mp4;base64,AAAA", "data:video/mp4;base64,AAAA", true, undefined],
+    ["app-stream:secret", "app-stream:secret", true, undefined],
+    ["https://media.test/?key=secret", "https://media.test/?key=secret", true, undefined],
+    ["", "file:///private/%ZZ.mkv", false, undefined],
+    ["", "", false, undefined],
+  ] as const)(
+    "resolves the current media title %j at %s",
+    (title, url, isNetworkResource, expected) => {
+      const port = new IinaSubtitleSourcePort(
+        { id: 7 } as IINA.API.SubtitleAPI,
+        {} as IINA.API.File,
+        { status: { title, url, isNetworkResource } } as IINA.API.Core,
+        { getNative: () => [] } as unknown as IINA.API.MPV,
+      );
+      expect(port.selectionSnapshot()?.videoTitle).toBe(expected);
+    },
+  );
+
   it("requires an external readable SRT/ASS track and hashes decoded content", () => {
     const loaded = loadSubtitleSource(
       { id: 7, isExternal: true, title: "movie.srt", lang: "en-US" },

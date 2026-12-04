@@ -74,6 +74,7 @@ import type {
   ProfileActivationResult,
 } from "./types.js";
 import { isTargetLanguageId } from "./target-languages.js";
+import { isVideoTitle } from "./video-title.js";
 import { USER_ACTIONS, type UserActionCode } from "./status.js";
 import { isOverlayPosition, isOverlayRegion, type OverlayRegion } from "./overlay-position.js";
 import {
@@ -647,6 +648,7 @@ export function parseProviderAttempt(value: unknown): RpcEnvelope<TranslationBat
       "profileRevision",
       "endpointFingerprint",
       "targetLanguage",
+      ...(payload.videoTitle === undefined ? [] : ["videoTitle"]),
       "items",
     ]) ||
     !opaqueIdentity(payload.playerId) ||
@@ -664,6 +666,7 @@ export function parseProviderAttempt(value: unknown): RpcEnvelope<TranslationBat
     !opaqueIdentity(payload.endpointFingerprint) ||
     !isTargetLanguageId(payload.targetLanguage) ||
     !Array.isArray(payload.items) ||
+    (payload.videoTitle !== undefined && !isVideoTitle(payload.videoTitle)) ||
     payload.items.length === 0 ||
     payload.items.length > 25
   )

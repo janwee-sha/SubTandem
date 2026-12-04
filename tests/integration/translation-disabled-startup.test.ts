@@ -181,6 +181,7 @@ function createHarness(options: HarnessOptions): RuntimeHarness {
           playerId: "player",
           mediaEpoch: mediaEpoch(),
           mediaUrl: "file:///private/movie.mkv",
+          videoTitle: `Film ${mediaEpoch()}`,
           isNetworkResource: false,
           selectedTrackId: 7,
           tracks: [
@@ -314,6 +315,28 @@ afterEach(() => {
 });
 
 describe("translation-disabled Main startup", () => {
+  it.each(["external", "embedded"] as const)(
+    "attaches the new film's title when a file reuses the same %s subtitles",
+    async (selection) => {
+      const harness = createHarness({ enabled: true, selection });
+      await startHarness(harness);
+      const { PlaybackController } = await import("../../src/runtime/app/controller.js");
+      const setSource = vi.spyOn(PlaybackController.prototype, "setSource");
+      try {
+        for (const epoch of [1, 2]) {
+          harness.triggerEvent("iina.file-loaded");
+          await settle();
+          expect(setSource).toHaveBeenLastCalledWith(
+            expect.objectContaining({ videoTitle: `Film ${epoch}` }),
+          );
+        }
+      } finally {
+        setSource.mockRestore();
+        harness.close();
+      }
+    },
+  );
+
   it("settles an unresponsive Profile authority at the first deadline after language resolution", async () => {
     const harness = createHarness({ enabled: false, selection: "external" });
     await startHarness(harness);

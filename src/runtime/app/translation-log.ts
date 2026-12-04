@@ -1,4 +1,5 @@
 export interface TranslationComparison {
+  videoTitle: string | undefined;
   contextBefore?: string;
   source: string;
   contextAfter?: string;
@@ -13,6 +14,7 @@ function formatField(label: string, value: string | undefined): string {
 export function formatTranslationComparison(comparison: TranslationComparison): string {
   return [
     "\n--------------------------------------------",
+    formatField("Video title", comparison.videoTitle),
     formatField("Context before", comparison.contextBefore),
     formatField("Source cue", comparison.source),
     formatField("Context after", comparison.contextAfter),

@@ -536,6 +536,11 @@ describe("Sidebar/Main/Global security messages", () => {
       parseProviderAttempt({ requestId: request.requestId, revision: 1, payload: request }),
     ).toEqual({ requestId: request.requestId, revision: 1, payload: request });
 
+    const titled = { ...request, videoTitle: "Episode 3" };
+    expect(
+      parseProviderAttempt({ requestId: request.requestId, revision: 1, payload: titled }).payload,
+    ).toEqual(titled);
+
     for (const extra of [
       { sourceLanguage: "en" },
       { trackLanguage: "en" },
@@ -560,6 +565,10 @@ describe("Sidebar/Main/Global security messages", () => {
       { ...request, windowEpoch: 1.5 },
       { ...request, profileRevision: 0 },
       { ...request, targetLanguage: "invalid" },
+      { ...request, videoTitle: 42 },
+      { ...request, videoTitle: "  " },
+      { ...request, videoTitle: "/private/movie.mkv" },
+      { ...request, videoTitle: "https://stream.example.test/video?secret" },
       { ...request, items: [] },
       {
         ...request,

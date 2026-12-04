@@ -4,6 +4,7 @@ import {
   type SubtitleTrackDescriptor,
 } from "../../subtitles/source.js";
 import { utf8Encode } from "../../domain/codec.js";
+import { isVideoTitle } from "../../domain/video-title.js";
 import type {
   EmbeddedSubtitleCodec,
   MediaSessionIdentity,
@@ -26,6 +27,7 @@ export interface SubtitleSelectionSnapshot {
   playerId: string;
   mediaEpoch: number;
   mediaUrl: string;
+  videoTitle?: string | undefined;
   isNetworkResource: boolean;
   selectedTrackId: number | null;
   tracks: unknown[];
@@ -77,11 +79,22 @@ function localPath(mediaUrl: string): string | null {
       : remainder.startsWith("localhost/")
         ? remainder.slice("localhost".length)
         : "";
-    const path = decodeURIComponent(pathText);
+    const path = decodeURIComponent(pathText.split(/[?#]/, 1)[0]!);
     return path.startsWith("/") ? path : null;
   } catch {
     return null;
   }
+}
+
+function resolveVideoTitle(status: IINA.API.StatusAPI): string | undefined {
+  const title = status.title?.trim();
+  if (isVideoTitle(title) && title !== status.url) return title;
+  if (status.isNetworkResource || !status.url) return undefined;
+  const filename = localPath(status.url)?.split("/").pop();
+  if (!filename) return undefined;
+  const extension = filename.lastIndexOf(".");
+  const stem = (extension > 0 ? filename.slice(0, extension) : filename).trim();
+  return isVideoTitle(stem) ? stem : undefined;
 }
 
 function exactTrackIdentity(node: MpvSubtitleTrackNode): SubtitleTrackIdentity | null {
@@ -166,6 +179,7 @@ export class IinaSubtitleSourcePort implements SubtitleSourcePort {
       playerId: this.playerId,
       mediaEpoch: typeof this.mediaEpoch === "function" ? this.mediaEpoch() : this.mediaEpoch,
       mediaUrl: this.core.status.url,
+      videoTitle: resolveVideoTitle(this.core.status),
       isNetworkResource: this.core.status.isNetworkResource,
       selectedTrackId: this.subtitle.id,
       tracks: Array.isArray(tracks) ? tracks : [],
