@@ -6,13 +6,12 @@ import type {
   TranslationBatchRequest,
   TranslationBatchResult,
   TranslationProgressHandler,
-  WireTranslationTarget,
 } from "./types.js";
 import type { ProviderTransport, ProviderTransportResponse } from "./transport.js";
 import { deepSeekHttpError, protocolError } from "./errors.js";
 import { normalizeProviderEndpoint } from "./profiles.js";
 import { validateStrictIdOutput } from "./validation.js";
-import { buildDeepSeekTranslationTask } from "./translation-task.js";
+import { buildDeepSeekTranslationTask, type TranslationTaskInput } from "./translation-task.js";
 import { runTranslationBatches } from "./translation-batches.js";
 
 export class DeepSeekProvider implements ConfiguredProvider {
@@ -44,8 +43,7 @@ export class DeepSeekProvider implements ConfiguredProvider {
       const response = await this.send(
         owner,
         testId,
-        [{ id: "probe", text: "hello" }],
-        "es",
+        { targetLanguage: "es", targets: [{ id: "probe", text: "hello" }] },
         10_000,
       );
       this.requests.assertActive(owner);
@@ -72,7 +70,16 @@ export class DeepSeekProvider implements ConfiguredProvider {
       return await runTranslationBatches(
         request,
         async (jobId, items) => {
-          const response = await this.send(owner, jobId, items, request.targetLanguage, 30_000);
+          const response = await this.send(
+            owner,
+            jobId,
+            {
+              targetLanguage: request.targetLanguage,
+              videoTitle: request.videoTitle,
+              targets: items,
+            },
+            30_000,
+          );
           this.requests.assertActive(owner);
           return this.parseResponse(
             items.map((item) => item.id),
@@ -97,11 +104,10 @@ export class DeepSeekProvider implements ConfiguredProvider {
   private async send(
     owner: RequestOwner<undefined>,
     jobId: string,
-    items: WireTranslationTarget[],
-    targetLanguage: string,
+    input: TranslationTaskInput,
     timeoutMs: number,
   ): Promise<ProviderTransportResponse> {
-    const task = buildDeepSeekTranslationTask({ targetLanguage, targets: items });
+    const task = buildDeepSeekTranslationTask(input);
     return this.requests.transport(owner, this.transport).request({
       ...providerRequestAuthority(this.config, "deepseek", owner),
       jobId,

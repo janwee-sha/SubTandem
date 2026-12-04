@@ -7,13 +7,12 @@ import type {
   TranslationBatchRequest,
   TranslationBatchResult,
   TranslationProgressHandler,
-  WireTranslationTarget,
 } from "./types.js";
 import type { ProviderTransport, ProviderTransportResponse } from "./transport.js";
 import { providerHttpErrorFromBody, protocolError } from "./errors.js";
 import { normalizeProviderEndpoint, providerApiUrl } from "./profiles.js";
 import { validateIdOutput, validateStrictIdOutput } from "./validation.js";
-import { buildTranslationTask } from "./translation-task.js";
+import { buildTranslationTask, type TranslationTaskInput } from "./translation-task.js";
 import { runTranslationBatches } from "./translation-batches.js";
 
 type Capability = "strict-json-schema" | "json-object" | "prompt-json";
@@ -60,8 +59,7 @@ export class OpenAICompatibleProvider implements ConfiguredProvider {
       const response = await this.send(
         owner,
         `${testId}-probe-${capability}`,
-        [{ id: "probe", text: "hello" }],
-        "es",
+        { targetLanguage: "es", targets: [{ id: "probe", text: "hello" }] },
         capability,
         10_000,
       );
@@ -82,8 +80,7 @@ export class OpenAICompatibleProvider implements ConfiguredProvider {
       const response = await this.send(
         owner,
         `${owner.requestId}-probe-${capability}`,
-        [{ id: "probe", text: "hello" }],
-        "es",
+        { targetLanguage: "es", targets: [{ id: "probe", text: "hello" }] },
         capability,
         10_000,
       );
@@ -125,8 +122,11 @@ export class OpenAICompatibleProvider implements ConfiguredProvider {
           const response = await this.send(
             owner,
             jobId,
-            items,
-            request.targetLanguage,
+            {
+              targetLanguage: request.targetLanguage,
+              videoTitle: request.videoTitle,
+              targets: items,
+            },
             capability,
             30_000,
           );
@@ -161,12 +161,11 @@ export class OpenAICompatibleProvider implements ConfiguredProvider {
   private async send(
     owner: RequestOwner<undefined>,
     jobId: string,
-    items: WireTranslationTarget[],
-    targetLanguage: string,
+    input: TranslationTaskInput,
     capability: Capability,
     timeoutMs: number,
   ): Promise<ProviderTransportResponse> {
-    const task = buildTranslationTask({ targetLanguage, targets: items });
+    const task = buildTranslationTask(input);
     const responseFormat =
       capability === "strict-json-schema"
         ? {

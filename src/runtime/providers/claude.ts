@@ -6,12 +6,11 @@ import type {
   TranslationBatchRequest,
   TranslationBatchResult,
   TranslationProgressHandler,
-  WireTranslationTarget,
 } from "./types.js";
 import type { ProviderTransport, ProviderTransportResponse } from "./transport.js";
 import { claudeApiError, claudeApiUrl, claudeRequestHeaders } from "./claude-api.js";
 import { protocolError } from "./errors.js";
-import { buildClaudeTranslationTask } from "./translation-task.js";
+import { buildClaudeTranslationTask, type TranslationTaskInput } from "./translation-task.js";
 import { runTranslationBatches } from "./translation-batches.js";
 import { normalizeClaudeOutput, validateStrictIdOutput } from "./validation.js";
 
@@ -48,8 +47,7 @@ export class ClaudeProvider implements ConfiguredProvider {
       const response = await this.send(
         owner,
         testId,
-        [{ id: "c1", text: "hello" }],
-        "es",
+        { targetLanguage: "es", targets: [{ id: "c1", text: "hello" }] },
         REQUEST_TIMEOUT_MS,
       );
       this.requests.assertActive(owner);
@@ -79,8 +77,11 @@ export class ClaudeProvider implements ConfiguredProvider {
           const response = await this.send(
             owner,
             jobId,
-            items,
-            request.targetLanguage,
+            {
+              targetLanguage: request.targetLanguage,
+              videoTitle: request.videoTitle,
+              targets: items,
+            },
             REQUEST_TIMEOUT_MS,
           );
           this.requests.assertActive(owner);
@@ -107,11 +108,10 @@ export class ClaudeProvider implements ConfiguredProvider {
   private async send(
     owner: RequestOwner<undefined>,
     jobId: string,
-    items: WireTranslationTarget[],
-    targetLanguage: string,
+    input: TranslationTaskInput,
     timeoutMs: number,
   ): Promise<ProviderTransportResponse> {
-    const task = buildClaudeTranslationTask({ targetLanguage, targets: items });
+    const task = buildClaudeTranslationTask(input);
     let thinkingCapability = this.thinkingCapability;
     let structuredOutputCapability = this.structuredOutputCapability;
     const fallbackNames: string[] = [];

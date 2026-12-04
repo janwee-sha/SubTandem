@@ -50,7 +50,7 @@ describe("IINA package manifest", () => {
       /edited endpoints.*subtitle-free model-list requests/i,
     );
     expect(manifest.permissionDescriptions["network-request"]).toMatch(
-      /globally enabled profile revision receives nearby subtitle text/i,
+      /globally enabled profile revision receives nearby subtitle text.*current video title/i,
     );
     expect(manifest.permissionDescriptions["network-request"]).toMatch(
       /DeepSeek.*api\.deepseek\.com.*before the Profile is enabled/i,

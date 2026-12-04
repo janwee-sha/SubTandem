@@ -42,6 +42,7 @@ export function buildProviderRequest(input: {
   profileRevision: number;
   endpointFingerprint: string;
   targetLanguage: string;
+  videoTitle?: string | undefined;
   targets: readonly FrozenTranslationTarget[];
 }): TranslationBatchRequest {
   return {
@@ -57,6 +58,7 @@ export function buildProviderRequest(input: {
     profileRevision: input.profileRevision,
     endpointFingerprint: input.endpointFingerprint,
     targetLanguage: input.targetLanguage,
+    ...(input.videoTitle ? { videoTitle: input.videoTitle } : {}),
     items: input.targets.map((target) => ({ ...target })),
   } as TranslationBatchRequest;
 }

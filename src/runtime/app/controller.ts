@@ -24,6 +24,7 @@ import { formatTranslationComparison } from "./translation-log.js";
 import { hostTimers } from "../adapters/iina/host-timers.js";
 
 export interface ControllerSource {
+  videoTitle?: string | undefined;
   cues: SubtitleCue[];
   contentHash: string;
   format: "srt" | "ass";
@@ -230,6 +231,7 @@ export class PlaybackController {
     const fingerprint = this.session.fingerprint();
     const requestNumber = ++this.requestSequence;
     const frozenBatch = freezeTranslationTargets({ windowCues: window, targetCues: batch });
+    const videoTitle = this.source.videoTitle;
     this.status = this.currentSessionStatus();
     this.pipeline.run(async () => {
       let remaining = [...frozenBatch];
@@ -247,12 +249,13 @@ export class PlaybackController {
           endpointFingerprint: this.options.endpointFingerprint ?? "injected",
           targetLanguage,
           targets: remaining,
+          videoTitle,
         });
         this.activeAttempt = { batchId: request.batchId, requestId: request.requestId };
         try {
           const result = await this.attemptWithCancellation(request, (progress) => {
             if (!this.acceptsAttempt(request, fingerprint)) return;
-            const accepted = this.acceptResults(remaining, progress, identity);
+            const accepted = this.acceptResults(remaining, progress, identity, request.videoTitle);
             if (accepted.size === 0) return;
             remaining = remaining.filter((cue) => !accepted.has(cue.id));
             this.syncCurrentOverlay(fingerprint);
@@ -261,7 +264,7 @@ export class PlaybackController {
             this.status = this.currentSessionStatus();
           });
           if (!this.session.accepts(fingerprint) || this.source === null) return;
-          const accepted = this.acceptResults(remaining, result, identity);
+          const accepted = this.acceptResults(remaining, result, identity, request.videoTitle);
           remaining = remaining.filter((cue) => !accepted.has(cue.id));
           if (accepted.size > 0) {
             this.runningSessionEpoch = fingerprint.sessionEpoch;
@@ -324,6 +327,7 @@ export class PlaybackController {
     requested: readonly FrozenTranslationTarget[],
     result: TranslationBatchResult | TranslationBatchProgress,
     identity: CacheIdentity,
+    videoTitle: string | undefined,
   ): Set<string> {
     const requestedById = new Map(requested.map((cue) => [cue.id, cue]));
     const counts = new Map<string, number>();
@@ -349,6 +353,7 @@ export class PlaybackController {
               : undefined;
           this.options.translationLog?.(
             formatTranslationComparison({
+              videoTitle,
               source: sourceCue?.normalizedText ?? target.text,
               ...(contextBefore === undefined ? {} : { contextBefore }),
               ...(contextAfter === undefined ? {} : { contextAfter }),
